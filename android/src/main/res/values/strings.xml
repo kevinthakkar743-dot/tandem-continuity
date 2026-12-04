@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Tandem</string>
+    <string name="share_label">Send to Mac</string>
+    <string name="tile_label">Mirror on Mac</string>
+    <string name="copy_tile_label">Copy to Mac</string>
+    <string name="handoff_label">Tandem Handoff</string>
+    <string name="handoff_desc">Reads the address of the page open in your browser and the line you\'re reading, so you can continue at the same place on your Mac. Nothing outside your browser is read.</string>
+</resources>

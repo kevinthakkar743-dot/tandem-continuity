@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Handoff: reads, in known browsers only, the address bar and the line at the top of the screen.
+     canTakeScreenshot: only to ask whether the window is secure (incognito); the image is dropped unread. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="250"
+    android:isAccessibilityTool="false"
+    android:description="@string/handoff_desc" />

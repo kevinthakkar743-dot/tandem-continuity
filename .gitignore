@@ -1,0 +1,14 @@
+# Build output
+build/
+.build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Machine-specific
+local.properties
+.DS_Store
+.idea/
+*.iml
+.swiftpm/

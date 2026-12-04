@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.tandem.mac</string>
+    <key>CFBundleName</key><string>Tandem</string>
+    <key>CFBundleDisplayName</key><string>Tandem</string>
+    <key>CFBundleExecutable</key><string>Tandem</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>Tandem</string>
+    <key>CFBundleShortVersionString</key><string>2.0</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>Tandem actions</string>
+            <key>CFBundleURLSchemes</key><array><string>tandem-mac</string></array>
+        </dict>
+    </array>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict><key>default</key><string>Send to Phone</string></dict>
+            <key>NSMessage</key><string>sendToPhone</string>
+            <key>NSPortName</key><string>Tandem</string>
+            <key>NSRequiredContext</key><dict/>
+            <key>NSSendFileTypes</key>
+            <array><string>public.item</string></array>
+            <key>NSIconName</key><string>NSTouchBarSendToTemplate</string>
+        </dict>
+    </array>
+    <key>NSAppleEventsUsageDescription</key>
+	<string>Tandem reads the page open in your browser so you can continue it on your phone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>macOS shares the name of your Wi-Fi network only with apps that have Location access. Tandem uses it to get your phone onto the same network.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>macOS shares the name of your Wi-Fi network only with apps that have Location access. Tandem uses it to get your phone onto the same network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tandem uses the microphone for phone calls you take on this Mac.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Tandem uses Bluetooth to stay connected to your phone when you're on different networks.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Tandem connects to your phone over your Wi-Fi network.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_tandem._tcp</string>
+        <string>_adb-tls-connect._tcp</string>
+        <string>_adb-tls-pairing._tcp</string>
+    </array>
+</dict>
+</plist>

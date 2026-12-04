@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared storage, for opening a received or sent file in the app for its type. -->
+<paths>
+    <external-path name="storage" path="." />
+    <cache-path name="cache" path="." />
+</paths>
