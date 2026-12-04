@@ -27,7 +27,13 @@
 Everything that matters flows smoothly out of your MacBook's hardware notch with bouncy Dynamic Island spring physics, strict localized hover detection, and Material You accents derived from your desktop wallpaper.
 
 <div align="center">
-  <img src="docs/assets/notch-demo.gif" alt="Tandem Notch Island Demo" width="820" />
+  <img src="docs/assets/notch-hover.gif" alt="Tandem Notch Hover Spring Animation" width="880" />
+  <br />
+  <sub><em>Localized hardware-notch hover with bouncy Dynamic Island spring physics</em></sub>
+  <br /><br />
+  <img src="docs/assets/notch-moments.gif" alt="Tandem Live Continuity Moments in the Notch" width="880" />
+  <br />
+  <sub><em>Connected celebration, 7-second security code peek, browser Handoff, and live 4-lane wavy transfer progress</em></sub>
 </div>
 
 <br />
