@@ -237,62 +237,68 @@ final class NotchIsland: ObservableObject {
     /// Briefly pops the notch open for a newly arrived security code (~7 s), then tucks it
     /// back while keeping the code ready in the closed wings and hover preview.
     func onCodeChanged(_ item: CodeMoment.Item?) {
-        codePeekWork?.cancel()
-        codePeekWork = nil
         guard let item else {
+            codePeekWork?.cancel()
+            codePeekWork = nil
             codeBannerActive = false
             lastPeekedCodeId = nil
             refreshMode()
             return
         }
-        if item.id != lastPeekedCodeId {
-            lastPeekedCodeId = item.id
-            codeBannerActive = true
+        guard item.id != lastPeekedCodeId else {
             refreshMode()
-            let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.codeBannerActive = false
-                self.refreshMode()
-            }
-            codePeekWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7.0, execute: work)
-        } else {
-            refreshMode()
+            return
         }
+        codePeekWork?.cancel()
+        lastPeekedCodeId = item.id
+        codeBannerActive = true
+        refreshMode()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.codePeekWork = nil
+            self.codeBannerActive = false
+            self.refreshMode()
+        }
+        codePeekWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7.0, execute: work)
     }
 
     /// Keeps ringing calls expanded so you can Answer/Decline, and shows a brief (~5 s)
     /// preview when a call becomes active or starts dialing before collapsing into live wings.
     func onCallChanged(_ call: CallInfo?) {
-        callPeekWork?.cancel()
-        callPeekWork = nil
         guard let call, call.state != "idle" else {
+            callPeekWork?.cancel()
+            callPeekWork = nil
             callBannerActive = false
             lastCallKey = nil
             refreshMode()
             return
         }
         if call.state == "ringing" {
+            callPeekWork?.cancel()
+            callPeekWork = nil
             lastCallKey = "ringing|\(call.title)"
             callBannerActive = true
             refreshMode()
             return
         }
         let key = "\(call.state)|\(call.title)"
-        if key != lastCallKey {
-            lastCallKey = key
-            callBannerActive = true
+        guard key != lastCallKey else {
             refreshMode()
-            let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.callBannerActive = false
-                self.refreshMode()
-            }
-            callPeekWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
-        } else {
-            refreshMode()
+            return
         }
+        callPeekWork?.cancel()
+        lastCallKey = key
+        callBannerActive = true
+        refreshMode()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.callPeekWork = nil
+            self.callBannerActive = false
+            self.refreshMode()
+        }
+        callPeekWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
     }
 
     func refreshMode() {
@@ -471,6 +477,8 @@ struct NotchIslandRoot: View {
     @ObservedObject var pill = PillState.shared
     @ObservedObject var connect = ConnectMoment.shared
 
+    private var currentCall: CallInfo? { call.phone?.call ?? phone.call }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear
@@ -479,8 +487,7 @@ struct NotchIslandRoot: View {
         .frame(width: NotchIsland.canvasSize.width, height: NotchIsland.canvasSize.height, alignment: .top)
         .onChange(of: code.current) { _, item in island.onCodeChanged(item) }
         .onChange(of: fx.job) { _, _ in island.refreshMode() }
-        .onChange(of: call.phone?.call) { _, c in island.onCallChanged(c) }
-        .onChange(of: phone.call) { _, c in island.onCallChanged(c) }
+        .onChange(of: currentCall) { _, c in island.onCallChanged(c) }
         .onChange(of: pill.open) { _, _ in island.refreshMode() }
         .onChange(of: connect.shown) { _, _ in island.refreshMode() }
     }
