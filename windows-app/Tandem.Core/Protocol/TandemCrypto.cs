@@ -51,7 +51,7 @@ public static class TandemCrypto
 
     public static byte[] Seal(ReadOnlySpan<byte> plaintext, byte[] key, ulong counter)
     {
-        var cipher = new ChaCha20Poly1305();
+        var cipher = new Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305();
         cipher.Init(true, new AeadParameters(new KeyParameter(key), 128, MakeNonce(counter)));
         var input = plaintext.ToArray();
         var output = new byte[cipher.GetOutputSize(input.Length)];
@@ -65,7 +65,7 @@ public static class TandemCrypto
         if (ciphertextAndTag.Length < 16) return null;
         try
         {
-            var cipher = new ChaCha20Poly1305();
+            var cipher = new Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305();
             cipher.Init(false, new AeadParameters(new KeyParameter(key), 128, MakeNonce(counter)));
             var input = ciphertextAndTag.ToArray();
             var output = new byte[cipher.GetOutputSize(input.Length)];
