@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 object SecurityCodes {
     /** Words that say a number is a code. A notification without one is never read for codes. */
     private val keyword = Regex(
-        "(?i)(\\bcode\\b|\\bcodes\\b|\\botp\\b|one[- ]?time|verif|passcode|\\bpin\\b|security|log ?in|sign ?in|2fa|two[- ]?(factor|step)|" +
-            "authenticat|confirm|password|código|codice|kód|bestätigung|vérification|验证码|인증)",
+        "(?i)(\\bcode\\b|\\bcodes\\b|\\botp\\b|\\bmfa\\b|one[- ]?time|single[- ]?use|verif|passcode|\\bpin\\b|security|log ?in|sign ?in|2fa|two[- ]?(factor|step)|" +
+            "authenticat|confirm|password|temporary|access code|magic code|enter this|código|codice|kód|bestätigung|vérification|验证码|인증)",
     )
 
     /**
@@ -42,7 +42,7 @@ object SecurityCodes {
             val digits = m.groupValues[1].filter(Char::isDigit)
             if (digits.length == 4 && digits.toInt() in 1900..2099 && !body.contains(Regex("(?i)(code|otp|pin)[^\\d]{0,20}$digits"))) return@mapNotNull null
             val distance = words.minOf { kotlin.math.abs(it - m.range.first) }
-            if (distance > 80) return@mapNotNull null
+            if (distance > 220) return@mapNotNull null
             // Nearest a code word wins; six digits break ties (the common length).
             Triple(digits, distance, if (digits.length == 6) 0 else 1)
         }.minWithOrNull(compareBy({ it.second / 20 }, { it.third }, { it.second }))

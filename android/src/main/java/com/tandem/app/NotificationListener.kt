@@ -124,10 +124,28 @@ class NotificationListener : NotificationListenerService() {
             }
             latest = messaging.messages.last().text?.toString().orEmpty()
         } else {
-            title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-            text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
-            latest = text
+            val rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+            val bigTitle = extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString() ?: ""
+            val rawText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+            val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
+            val inboxLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
+                .orEmpty()
+            title = rawTitle.ifBlank { bigTitle }
+            text = when {
+                bigText.isNotBlank() -> bigText
+                rawText.isNotBlank() -> rawText
+                inboxLines.isNotEmpty() -> inboxLines.take(3).joinToString("\n")
+                else -> ""
+            }
+            // Combine subject, expanded snippet, and newest InboxStyle line so email OTPs
+            // (Gmail, Outlook, Proton, etc.) are always caught even when subject and body split.
+            latest = listOfNotNull(
+                bigTitle.takeIf { it.isNotBlank() && it != title },
+                rawText.takeIf { it.isNotBlank() && !bigText.contains(it) },
+                bigText.takeIf { it.isNotBlank() },
+                inboxLines.firstOrNull()?.takeIf { !bigText.contains(it) && it != rawText },
+            ).joinToString("\n")
         }
         // A one-time code goes first, so the Mac shows its code card instead of a plain one.
         if (!silent) SecurityCodes.check(this, sbn, title, latest, appLabel(pkg))

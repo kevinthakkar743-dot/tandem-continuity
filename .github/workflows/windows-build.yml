@@ -1,0 +1,47 @@
+name: Build Tandem for Windows
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'windows-app/**'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    paths:
+      - 'windows-app/**'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore windows-app/Tandem.sln
+
+      - name: Run protocol & multi-lane transfer tests
+        run: dotnet test windows-app/Tandem.Tests/Tandem.Tests.csproj --configuration Release --verbosity normal
+
+      - name: Publish self-contained Windows x64 app
+        run: |
+          dotnet publish windows-app/Tandem.App/Tandem.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o windows-app/publish
+
+      - name: Upload Tandem-Windows-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tandem-Windows-x64
+          path: windows-app/publish/
+          retention-days: 30
