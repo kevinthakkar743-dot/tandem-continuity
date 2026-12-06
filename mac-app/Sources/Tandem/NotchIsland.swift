@@ -86,8 +86,13 @@ private final class NotchPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let host = NSHostingController(rootView: view)
         host.view.wantsLayer = true
+        host.view.clipsToBounds = false
         host.view.layer?.backgroundColor = .clear
+        host.view.layer?.masksToBounds = false
         contentViewController = host
+        contentView?.wantsLayer = true
+        contentView?.clipsToBounds = false
+        contentView?.layer?.masksToBounds = false
     }
 }
 
@@ -136,6 +141,7 @@ final class NotchIsland: ObservableObject {
     @Published var tab: Tab = .phone
     @Published var toast: Toast?
     @Published var codeBannerActive = false
+    @Published var callBannerActive = false
     @Published var isHovering = false
     @Published var isDragTargeting = false
     @Published private(set) var closedSize: CGSize = .init(width: 200, height: 32)
@@ -149,6 +155,8 @@ final class NotchIsland: ObservableObject {
     private var hoverCloseWork: DispatchWorkItem?
     private var codePeekWork: DispatchWorkItem?
     private var lastPeekedCodeId: UUID?
+    private var callPeekWork: DispatchWorkItem?
+    private var lastCallKey: String?
     private var globalMouseMonitor: Any?
     private var globalDragMonitor: Any?
     private var localMouseMonitor: Any?
@@ -195,7 +203,8 @@ final class NotchIsland: ObservableObject {
         switch m {
         case .closed:
             let hasCode = CodeMoment.shared.current != nil
-            let wings: CGFloat = hasCode ? 128 : (Phone.shared.connected ? 92 : 0)
+            let hasActiveCall = (CallMoment.shared.phone?.call ?? Phone.shared.call).map { $0.state != "idle" } ?? false
+            let wings: CGFloat = (hasCode || hasActiveCall) ? 128 : (Phone.shared.connected ? 92 : 0)
             return CGSize(width: closedSize.width + wings, height: closedSize.height)
         case .open: return CGSize(width: 636, height: 214)
         case .drop: return CGSize(width: 480, height: 156)
@@ -252,6 +261,40 @@ final class NotchIsland: ObservableObject {
         }
     }
 
+    /// Keeps ringing calls expanded so you can Answer/Decline, and shows a brief (~5 s)
+    /// preview when a call becomes active or starts dialing before collapsing into live wings.
+    func onCallChanged(_ call: CallInfo?) {
+        callPeekWork?.cancel()
+        callPeekWork = nil
+        guard let call, call.state != "idle" else {
+            callBannerActive = false
+            lastCallKey = nil
+            refreshMode()
+            return
+        }
+        if call.state == "ringing" {
+            lastCallKey = "ringing|\(call.title)"
+            callBannerActive = true
+            refreshMode()
+            return
+        }
+        let key = "\(call.state)|\(call.title)"
+        if key != lastCallKey {
+            lastCallKey = key
+            callBannerActive = true
+            refreshMode()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.callBannerActive = false
+                self.refreshMode()
+            }
+            callPeekWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
+        } else {
+            refreshMode()
+        }
+    }
+
     func refreshMode() {
         let next: Mode
         if isDragTargeting {
@@ -260,7 +303,7 @@ final class NotchIsland: ObservableObject {
             next = .open
         } else if codeBannerActive && CodeMoment.shared.current != nil {
             next = .code
-        } else if let c = CallMoment.shared.phone?.call, !CallMoment.shared.hidden, c.state != "idle" {
+        } else if callBannerActive, let c = CallMoment.shared.phone?.call ?? Phone.shared.call, !CallMoment.shared.hidden, c.state != "idle" {
             next = .call
         } else if TransferFX.shared.job != nil {
             next = .transfer
@@ -421,6 +464,7 @@ final class NotchIsland: ObservableObject {
 
 struct NotchIslandRoot: View {
     @ObservedObject var island = NotchIsland.shared
+    @ObservedObject var phone = Phone.shared
     @ObservedObject var code = CodeMoment.shared
     @ObservedObject var fx = TransferFX.shared
     @ObservedObject var call = CallMoment.shared
@@ -435,7 +479,8 @@ struct NotchIslandRoot: View {
         .frame(width: NotchIsland.canvasSize.width, height: NotchIsland.canvasSize.height, alignment: .top)
         .onChange(of: code.current) { _, item in island.onCodeChanged(item) }
         .onChange(of: fx.job) { _, _ in island.refreshMode() }
-        .onChange(of: call.phone?.call) { _, _ in island.refreshMode() }
+        .onChange(of: call.phone?.call) { _, c in island.onCallChanged(c) }
+        .onChange(of: phone.call) { _, c in island.onCallChanged(c) }
         .onChange(of: pill.open) { _, _ in island.refreshMode() }
         .onChange(of: connect.shown) { _, _ in island.refreshMode() }
     }
@@ -525,7 +570,6 @@ struct NotchIslandView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
-        .shadow(color: .black.opacity(isExpanded ? 0.45 : 0.0), radius: isExpanded ? 20 : 0, y: isExpanded ? 8 : 0)
         .contentShape(shape)
         .onTapGesture {
             if activeMode == .closed { island.openNow() }
@@ -534,6 +578,9 @@ struct NotchIslandView: View {
         .onChange(of: dropTargeted) { _, targeted in
             island.setDragTargeting(targeted)
         }
+        .shadow(color: .black.opacity(isExpanded ? 0.36 : 0.0), radius: isExpanded ? 16 : 0, y: isExpanded ? 6 : 0)
+        .padding(.horizontal, snapshotting ? 28 : 48)
+        .padding(.bottom, snapshotting ? 28 : 48)
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
@@ -565,7 +612,13 @@ struct NotchIslandView: View {
 private struct ClosedWings: View {
     @ObservedObject var phone = Phone.shared
     @ObservedObject var code = CodeMoment.shared
+    @ObservedObject var call = CallMoment.shared
     @ObservedObject var p = Palette.shared
+
+    private var activeCall: CallInfo? {
+        guard let c = call.phone?.call ?? phone.call, c.state != "idle" else { return nil }
+        return c
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -579,6 +632,11 @@ private struct ClosedWings: View {
                     }
                 }
                 .frame(width: 18, height: 18)
+            } else if activeCall != nil {
+                Image(systemName: "phone.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.green)
+                    .frame(width: 18, height: 18)
             } else if phone.connected {
                 if let art = phone.media?.art {
                     Image(nsImage: art).resizable().scaledToFill()
@@ -598,6 +656,19 @@ private struct ClosedWings: View {
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(p.primary)
+            } else if let c = activeCall {
+                if c.state == "active" {
+                    TimelineView(.periodic(from: .now, by: 1)) { tl in
+                        Text(callElapsed(c.since, now: tl.date))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.green)
+                    }
+                } else {
+                    Text(c.state == "ringing" ? "Ring" : "Call")
+                        .font(.gs(11, .medium))
+                        .foregroundStyle(Color.green)
+                }
             } else if phone.connected {
                 if phone.media?.playing == true {
                     MiniEqualizer(color: p.primary)
@@ -724,6 +795,7 @@ private struct NotchNookBody: View {
 private struct GlanceWidgetCard: View {
     @ObservedObject var phone = Phone.shared
     @ObservedObject var code = CodeMoment.shared
+    @ObservedObject var call = CallMoment.shared
     @ObservedObject var p = Palette.shared
 
     var body: some View {
@@ -756,6 +828,42 @@ private struct GlanceWidgetCard: View {
                     NotchIconButton(symbol: code.copied ? "checkmark" : "doc.on.doc", filled: true, help: code.copied ? "Copied" : "Copy code") {
                         code.copy()
                     }
+                }
+            } else if let c = call.phone?.call ?? phone.call, c.state != "idle" {
+                let targetPhone = call.phone ?? phone
+                HStack(spacing: 14) {
+                    PersonAvatar(text: Contact.initialsOf(c.title), size: 46)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(c.title)
+                            .font(.gs(15, .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        if c.state == "active" {
+                            TimelineView(.periodic(from: .now, by: 1)) { tl in
+                                Text(callElapsed(c.since, now: tl.date))
+                                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.green)
+                            }
+                        } else {
+                            Text(c.state == "ringing" ? "Incoming call" : "Calling…")
+                                .font(.gs(12.5))
+                                .foregroundStyle(Color.green)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if c.state == "ringing" {
+                        Button { targetPhone.answer() } label: {
+                            Image(systemName: "phone.fill").font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white).frame(width: 36, height: 36).background(Color.green, in: Circle())
+                        }
+                        .buttonStyle(Pressable())
+                    }
+                    Button { targetPhone.endCall() } label: {
+                        Image(systemName: "phone.down.fill").font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white).frame(width: 36, height: 36).background(Color.red, in: Circle())
+                    }
+                    .buttonStyle(Pressable())
                 }
             } else if let m = phone.media {
                 HStack(spacing: 14) {
@@ -1149,12 +1257,22 @@ private struct NotchTransferView: View {
 
 // MARK: - Live Activity: Call
 
+private func callElapsed(_ since: Date, now: Date) -> String {
+    let s = max(0, Int(now.timeIntervalSince(since)))
+    if s >= 3600 {
+        return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+    return String(format: "%d:%02d", s / 60, s % 60)
+}
+
 private struct NotchCallView: View {
     @ObservedObject var cm = CallMoment.shared
+    @ObservedObject var fallbackPhone = Phone.shared
     @State private var pulse = false
 
     var body: some View {
-        if let phone = cm.phone, let c = phone.call {
+        let phone = cm.phone ?? fallbackPhone
+        if let c = phone.call {
             HStack(spacing: 14) {
                 ZStack {
                     if c.state == "ringing" {
@@ -1168,8 +1286,17 @@ private struct NotchCallView: View {
                 .frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title).font(.gs(14.5, .semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(c.state == "ringing" ? "Incoming call" : c.state == "dialing" ? "Calling…" : "Active call")
-                        .font(.gs(12)).foregroundStyle(c.state == "ringing" ? Color.green : .white.opacity(0.68))
+                    if c.state == "active" {
+                        TimelineView(.periodic(from: .now, by: 1)) { tl in
+                            Text(callElapsed(c.since, now: tl.date))
+                                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.green)
+                        }
+                    } else {
+                        Text(c.state == "ringing" ? "Incoming call" : "Calling…")
+                            .font(.gs(12)).foregroundStyle(c.state == "ringing" ? Color.green : .white.opacity(0.68))
+                    }
                 }
                 Spacer(minLength: 0)
                 if c.state == "ringing" {
